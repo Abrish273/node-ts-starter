@@ -1,4 +1,45 @@
-# Data and interface design
+# Data Models and API Contracts
+
+## TypeScript Domain Types
+
+### Core Interfaces (`src/types/index.ts`)
+
+```typescript
+interface User {
+  id: string;              // UUID
+  email: string;           // Lowercase, validated
+  passwordHash: string;    // scrypt hash
+  role: string;            // admin, editor, viewer
+  isActive: boolean;
+  createdAt: string;       // ISO 8601
+}
+
+interface AuthUser {
+  userId: string;
+  email: string;
+  role: string;
+}
+
+interface Resource {
+  id: string;              // UUID
+  title: string;           // 3-120 chars
+  description: string;     // Max 1000 chars
+  status: string;          // draft, active, archived
+  createdBy: string;       // User UUID
+  createdAt: string;       // ISO 8601
+  updatedAt: string;       // ISO 8601
+}
+
+interface RefreshToken {
+  id: string;
+  userId: string;
+  tokenHash: string;       // SHA-256 hash
+  expiresAt: Date;
+  revokedAt: Date | null;
+}
+```
+
+## Database Schema
 
 ## Entities
 
