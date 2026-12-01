@@ -74,4 +74,25 @@ describe('PostgreSQL repository', () => {
     assert.deepEqual(calls[1].params, ['DB Resource', 'From Postgres', 'active', 'u-1']);
     assert.equal(created.title, 'DB Resource');
   });
+
+  it('checks database readiness via ping and manages refresh tokens', async () => {
+    const calls = [];
+    const mockPool = {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('SELECT 1')) {
+          return { rows: [{ '?column?': 1 }] };
+        }
+        if (sql.includes('UPDATE refresh_tokens')) {
+          return { rowCount: 1, rows: [] };
+        }
+        return { rows: [] };
+      },
+    };
+
+    const store = createPostgresStore(mockPool);
+    assert.equal(await store.ping(), true);
+    assert.equal(await store.revokeRefreshToken('abc123'), true);
+    assert.deepEqual(calls[1].params, ['abc123']);
+  });
 });

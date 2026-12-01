@@ -21,12 +21,13 @@ cp .env.example .env
 ```
 In `NODE_ENV=production`, both `JWT_SECRET` (32+ chars) and `DATABASE_URL` are mandatory.
 
-### 2. Start PostgreSQL & seed synthetic data
+### 2. Start PostgreSQL, run migrations & seed synthetic data
 ```bash
 docker compose up -d
+npm run db:migrate
 npm run db:seed
 ```
-`docker-compose.yml` initializes `db/schema.sql` and `db/seed.sql`, and `npm run db:seed` inserts synthetic test accounts with `scrypt` password hashes:
+`npm run db:migrate` applies versioned SQL migrations from `src/db/migrations/` (tracking applied versions in `schema_migrations`), and `npm run db:seed` inserts synthetic test accounts with `scrypt` password hashes:
 - `admin@example.com` / `AdminPass123!` (`resources:read`, `resources:write`)
 - `editor@example.com` / `EditorPass123!` (`resources:read`, `resources:write`)
 - `viewer@example.com` / `ViewerPass123!` (`resources:read` only)
@@ -47,13 +48,25 @@ The server listens on `http://127.0.0.1:3000` by default.
 
 ### 5. Try the endpoints (`curl`)
 ```bash
-# Health check
+# Health check (reports API and PostgreSQL status: 200 ok / 503 degraded)
 curl -i http://127.0.0.1:3000/health
 
-# Login as editor
-TOKEN=$(curl -s -X POST http://127.0.0.1:3000/auth/login \
+# Login as editor (returns short-lived accessToken + rotating refreshToken)
+LOGIN_JSON=$(curl -s -X POST http://127.0.0.1:3000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"editor@example.com","password":"EditorPass123!"}' | node -pe "JSON.parse(require('fs').readFileSync(0,'utf8')).accessToken")
+  -d '{"email":"editor@example.com","password":"EditorPass123!"}')
+TOKEN=$(echo "$LOGIN_JSON" | node -pe "JSON.parse(require('fs').readFileSync(0,'utf8')).accessToken")
+REFRESH_TOKEN=$(echo "$LOGIN_JSON" | node -pe "JSON.parse(require('fs').readFileSync(0,'utf8')).refreshToken")
+
+# Rotate refresh token
+curl -i -X POST http://127.0.0.1:3000/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH_TOKEN\"}"
+
+# Revoke refresh token on logout
+curl -i -X POST http://127.0.0.1:3000/auth/logout \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH_TOKEN\"}"
 
 # Create a protected resource (persisted in PostgreSQL)
 curl -i -X POST http://127.0.0.1:3000/resources \

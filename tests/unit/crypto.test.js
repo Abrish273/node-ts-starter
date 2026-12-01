@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  generateRefreshToken,
   hashPassword,
+  hashToken,
   signJwt,
   verifyJwt,
   verifyPassword,
@@ -32,5 +34,14 @@ describe('crypto utilities', () => {
 
     const expired = signJwt({ sub: 'user-1', role: 'editor' }, TEST_SECRET, -10);
     assert.equal(verifyJwt(expired, TEST_SECRET), null);
+  });
+
+  it('generates opaque refresh tokens and deterministic SHA-256 hashes', () => {
+    const tokenA = generateRefreshToken();
+    const tokenB = generateRefreshToken();
+    assert.notEqual(tokenA, tokenB);
+    assert.ok(tokenA.length >= 32);
+    assert.equal(hashToken(tokenA).length, 64);
+    assert.equal(hashToken(tokenA), hashToken(tokenA));
   });
 });
