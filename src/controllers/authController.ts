@@ -1,6 +1,7 @@
 import type { AuthService } from '../services/authService.js';
 import type { RequestContext, RouteResult } from '../types/http.js';
 import type { LoginCredentials, RefreshTokenRequest } from '../types/index.js';
+import { ResponseHandler, InternalCodes } from '../utils/response.js';
 
 /**
  * Auth controller interface.
@@ -26,7 +27,12 @@ export function createAuthController(authService: AuthService): AuthController {
    */
   async function handleLogin(ctx: RequestContext): Promise<RouteResult> {
     const result = await authService.login(ctx.body as LoginCredentials);
-    return { statusCode: 200, payload: result };
+    const response = ResponseHandler.ok(
+      'Login successful',
+      InternalCodes.AUTH_LOGIN_SUCCESS,
+      result,
+    );
+    return { statusCode: response.statusCode, payload: response };
   }
 
   /**
@@ -37,7 +43,12 @@ export function createAuthController(authService: AuthService): AuthController {
    */
   async function handleRefresh(ctx: RequestContext): Promise<RouteResult> {
     const result = await authService.refresh(ctx.body as RefreshTokenRequest);
-    return { statusCode: 200, payload: result };
+    const response = ResponseHandler.ok(
+      'Token refreshed',
+      InternalCodes.AUTH_REFRESH_SUCCESS,
+      result,
+    );
+    return { statusCode: response.statusCode, payload: response };
   }
 
   /**
@@ -48,7 +59,12 @@ export function createAuthController(authService: AuthService): AuthController {
    */
   async function handleLogout(ctx: RequestContext): Promise<RouteResult> {
     const result = await authService.logout(ctx.body as RefreshTokenRequest);
-    return { statusCode: 200, payload: result };
+    const response = ResponseHandler.ok(
+      'Logout successful',
+      InternalCodes.AUTH_LOGOUT_SUCCESS,
+      result,
+    );
+    return { statusCode: response.statusCode, payload: response };
   }
 
   return { handleLogin, handleRefresh, handleLogout };

@@ -1,5 +1,6 @@
 import type { PostgresStore } from '../repositories/postgresStore.js';
 import type { RouteResult } from '../types/http.js';
+import { ResponseHandler, InternalCodes } from '../utils/response.js';
 
 /**
  * Health controller interface.
@@ -22,27 +23,32 @@ export function createHealthController(store: PostgresStore): HealthController {
    * @returns Health status response.
    */
   async function handleHealth(): Promise<RouteResult> {
-    const timestamp = new Date().toISOString();
-
     try {
       await store.ping();
-      return {
-        statusCode: 200,
-        payload: {
-          status: 'ok',
-          service: 'nodejs-api-starter',
-          database: { status: 'up' },
-          timestamp,
-        },
-      };
+      const response = ResponseHandler.ok('Service healthy', 'SYS_HEALTH_1001', {
+        status: 'ok',
+        service: 'nodejs-api-starter',
+        database: { status: 'up' },
+      });
+      return { statusCode: response.statusCode, payload: response };
     } catch {
+      const response = ResponseHandler.error(
+        503,
+        'Service degraded',
+        'SERVICE_UNAVAILABLE',
+        InternalCodes.SYS_SERVICE_UNAVAILABLE,
+        undefined,
+        undefined,
+      );
       return {
-        statusCode: 503,
+        statusCode: response.statusCode,
         payload: {
-          status: 'degraded',
-          service: 'nodejs-api-starter',
-          database: { status: 'down', error: 'Database unreachable' },
-          timestamp,
+          ...response,
+          data: {
+            status: 'degraded',
+            service: 'nodejs-api-starter',
+            database: { status: 'down', error: 'Database unreachable' },
+          },
         },
       };
     }

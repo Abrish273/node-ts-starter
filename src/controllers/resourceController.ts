@@ -1,5 +1,6 @@
 import type { ResourceService } from '../services/resourceService.js';
 import type { RequestContext, RouteResult } from '../types/http.js';
+import { ResponseHandler, InternalCodes } from '../utils/response.js';
 
 /**
  * Resource controller interface.
@@ -25,13 +26,11 @@ export function createResourceController(resourceService: ResourceService): Reso
    */
   async function handleList(ctx: RequestContext): Promise<RouteResult> {
     const items = await resourceService.list(ctx.query);
-    return {
-      statusCode: 200,
-      payload: {
-        data: items,
-        meta: { count: items.length },
-      },
-    };
+    const response = ResponseHandler.ok('Resources retrieved', InternalCodes.RES_LIST_SUCCESS, {
+      data: items,
+      meta: { count: items.length },
+    });
+    return { statusCode: response.statusCode, payload: response };
   }
 
   /**
@@ -48,10 +47,12 @@ export function createResourceController(resourceService: ResourceService): Reso
       ctx.body as { title: string; description: string; status: string },
       ctx.user.userId,
     );
-    return {
-      statusCode: 201,
-      payload: { data: created },
-    };
+    const response = ResponseHandler.created(
+      'Resource created',
+      InternalCodes.RES_CREATE_SUCCESS,
+      created,
+    );
+    return { statusCode: response.statusCode, payload: response };
   }
 
   return { handleList, handleCreate };
