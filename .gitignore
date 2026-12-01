@@ -8,6 +8,11 @@ node_modules/
 coverage/
 *.log
 
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
 # OS / Editor
 .DS_Store
 .vscode/
