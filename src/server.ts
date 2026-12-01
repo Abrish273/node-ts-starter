@@ -6,12 +6,6 @@ import { createDbPool } from './db/pool.js';
 import { createPostgresStore } from './repositories/postgresStore.js';
 import { createLogger } from './utils/logger.js';
 
-/**
- * Boots the HTTP server with a bounded PostgreSQL connection pool,
- * bounded request timeouts, and graceful shutdown hooks.
- *
- * @returns Running HTTP server instance.
- */
 export function startServer(): http.Server {
   const config = loadConfig(process.env);
   const logger = createLogger(config.logLevel);
@@ -23,19 +17,29 @@ export function startServer(): http.Server {
   server.requestTimeout = config.requestTimeoutMs;
   server.headersTimeout = Math.min(config.requestTimeoutMs + 1000, 10000);
 
-  server.listen(config.port, config.host, () => {
-    logger.info('Server listening', {
-      host: config.host,
-      port: config.port,
-      nodeEnv: config.nodeEnv,
-    });
+  server.listen(config.port, config.host, async () => {
+    // Test database connection on startup
+    try {
+      await pool.query('SELECT 1');
+      logger.info('Server started successfully', {
+        host: config.host,
+        port: config.port,
+        nodeEnv: config.nodeEnv,
+        database: 'connected',
+        url: `http://${config.host}:${config.port}`,
+      });
+    } catch (err) {
+      logger.error('Database connection failed on startup', {
+        error: err instanceof Error ? err.message : String(err),
+        databaseUrl: config.databaseUrl.replace(/:[^:@]+@/, ':****@'), // Hide password
+      });
+      logger.warn('Server is running but database is unavailable', {
+        host: config.host,
+        port: config.port,
+      });
+    }
   });
 
-  /**
-   * Gracefully drains active HTTP connections and closes the PostgreSQL pool.
-   *
-   * @param signal - OS signal received (SIGINT or SIGTERM).
-   */
   function shutdown(signal: string): void {
     logger.info('Shutdown signal received', { signal });
     server.close(async () => {
