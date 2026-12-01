@@ -1,0 +1,27 @@
+{
+  "name": "nodejs-api-starter",
+  "version": "1.0.0",
+  "description": "Reusable secure Node.js API foundation with validation, deny-by-default RBAC, request IDs, and structured errors.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.19.0 <21.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/**/*.test.js",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js",
+    "check": "node --check src/server.js src/app.js"
+  },
+  "keywords": [
+    "nodejs",
+    "api",
+    "rbac",
+    "jwt",
+    "validation",
+    "structured-errors"
+  ],
+  "license": "MIT"
+}

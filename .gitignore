@@ -1,0 +1,14 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies & runtime artifacts
+node_modules/
+coverage/
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
