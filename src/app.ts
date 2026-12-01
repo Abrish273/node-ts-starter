@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-
 import { createAuthController } from './controllers/authController.js';
 import { createHealthController } from './controllers/healthController.js';
 import { createResourceController } from './controllers/resourceController.js';
@@ -25,13 +24,6 @@ import type { Logger } from './utils/logger.js';
 import type { PostgresStore } from './repositories/postgresStore.js';
 import type { RequestContext } from './types/http.js';
 
-/**
- * Reads and parses JSON request body with size limit enforcement.
- *
- * @param req - Incoming HTTP request.
- * @param limitBytes - Maximum allowed body size.
- * @returns Parsed JSON object.
- */
 async function readJsonBody(req: IncomingMessage, limitBytes: number): Promise<unknown> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
@@ -60,27 +52,13 @@ async function readJsonBody(req: IncomingMessage, limitBytes: number): Promise<u
   }
 }
 
-/**
- * Sends JSON response with proper headers.
- *
- * @param res - Server response object.
- * @param statusCode - HTTP status code.
- * @param payload - Response payload.
- */
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload));
 }
 
-/**
- * Creates the HTTP application request handler with all middleware and routing.
- *
- * @param config - Application configuration.
- * @param logger - Structured logger.
- * @param store - PostgreSQL repository (optional, creates default if not provided).
- * @returns HTTP request handler function.
- */
+
 export function createApp(
   config: AppConfig,
   logger: Logger,
