@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
 import { createAuthController } from './controllers/authController.js';
 import { createHealthController } from './controllers/healthController.js';
 import { createResourceController } from './controllers/resourceController.js';
@@ -20,10 +21,18 @@ import {
   type ValidationDetail,
 } from './utils/errors.js';
 import type { AppConfig } from './config/env.js';
-import type { Logger } from './utils/logger.js';
 import type { PostgresStore } from './repositories/postgresStore.js';
 import type { RequestContext } from './types/http.js';
+import { logger } from './logger/logger.js';
+import { requestContext, type RequestContext as LogContext } from './logger/context.js';
 
+/**
+ * Reads and parses JSON request body with size limit enforcement.
+ *
+ * @param req - Incoming HTTP request.
+ * @param limitBytes - Maximum allowed body size.
+ * @returns Parsed JSON object.
+ */
 async function readJsonBody(req: IncomingMessage, limitBytes: number): Promise<unknown> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
@@ -52,16 +61,29 @@ async function readJsonBody(req: IncomingMessage, limitBytes: number): Promise<u
   }
 }
 
+/**
+ * Sends JSON response with proper headers.
+ *
+ * @param res - Server response object.
+ * @param statusCode - HTTP status code.
+ * @param payload - Response payload.
+ */
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload));
 }
 
-
+/**
+ * Creates the HTTP application request handler with all middleware and routing.
+ * Implements Harbor guide patterns: request context, event-based logging
+ *
+ * @param config - Application configuration.
+ * @param store - PostgreSQL repository (optional, creates default if not provided).
+ * @returns HTTP request handler function.
+ */
 export function createApp(
   config: AppConfig,
-  logger: Logger,
   store: PostgresStore = createPostgresStore(createDbPool(config)),
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const authService = createAuthService(store, config);
@@ -75,60 +97,86 @@ export function createApp(
     maxAttempts: config.rateLimitMaxAttempts,
   });
 
-  return async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  return async function handleRequest(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
     const startTime = Date.now();
     const requestId = attachRequestId(req, res);
     applySecurityHeaders(req, res, config.corsOrigin);
 
-    try {
-      const method = req.method || 'GET';
-      if (method === 'OPTIONS') {
-        res.statusCode = 204;
-        res.end();
-        return;
-      }
+    // Setup request context for logging (Harbor guide pattern)
+    const logContext: LogContext = {
+      requestId,
+      ip: req.socket?.remoteAddress,
+      channel: 'api',
+    };
 
-      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-      const pathname = url.pathname;
-
-      const route = router.matchRoute(method, pathname);
-      if (!route) {
-        throw notFoundError(`Route ${method} ${pathname} not found`);
-      }
-
-      if (route.rateLimited) {
-        authRateLimiter.check(req, res);
-      }
-
-      let user;
-      if (route.auth) {
-        user = authenticateRequest(req, config.jwtSecret);
-        if (route.permission) {
-          authorizePermission(user, route.permission);
+    // Run request within context so all logs have requestId, userId, etc.
+    await requestContext.run(logContext, async () => {
+      try {
+        const method = req.method || 'GET';
+        if (method === 'OPTIONS') {
+          res.statusCode = 204;
+          res.end();
+          return;
         }
-      }
 
-      const body = route.parseBody ? await readJsonBody(req, config.bodyLimitBytes) : undefined;
-      const ctx: RequestContext = { url, body, user, query: {} };
+        const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+        const pathname = url.pathname;
 
-      if (Array.isArray(route.middlewares)) {
-        for (const middleware of route.middlewares) {
-          await middleware(ctx);
+        const route = router.matchRoute(method, pathname);
+        if (!route) {
+          throw notFoundError(`Route ${method} ${pathname} not found`);
         }
+
+        if (route.rateLimited) {
+          authRateLimiter.check(req, res);
+        }
+
+        let user;
+        if (route.auth) {
+          user = authenticateRequest(req, config.jwtSecret);
+
+          // Add user to log context
+          if (user) {
+            logContext.userId = user.userId;
+          }
+
+          if (route.permission) {
+            authorizePermission(user, route.permission);
+          }
+        }
+
+        const body = route.parseBody
+          ? await readJsonBody(req, config.bodyLimitBytes)
+          : undefined;
+        const ctx: RequestContext = { url, body, user, query: {} };
+
+        if (Array.isArray(route.middlewares)) {
+          for (const middleware of route.middlewares) {
+            await middleware(ctx);
+          }
+        }
+
+        const result = await route.handler(ctx);
+
+        sendJson(res, result.statusCode, result.payload);
+
+        // Event-based logging (Harbor guide: event: "area.action.result")
+        logger.info(
+          {
+            event: 'http.request.completed',
+            method,
+            path: pathname,
+            statusCode: result.statusCode,
+            durationMs: Date.now() - startTime,
+          },
+          `${method} ${pathname} ${result.statusCode}`,
+        );
+      } catch (err) {
+        sendErrorResponse(err, res, requestId, logger);
       }
-
-      const result = await route.handler(ctx);
-
-      sendJson(res, result.statusCode, result.payload);
-      logger.info('Request completed', {
-        requestId,
-        method,
-        path: pathname,
-        statusCode: result.statusCode,
-        durationMs: Date.now() - startTime,
-      });
-    } catch (err) {
-      sendErrorResponse(err, res, requestId, logger);
-    }
+    });
   };
 }

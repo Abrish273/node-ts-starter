@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 
 import { AppError } from '../utils/errors.js';
-import type { Logger } from '../utils/logger.js';
+import { logger } from '../logger/logger.js';
 
 /**
  * Serializes any thrown error into a consistent, safe JSON error envelope
@@ -16,7 +16,7 @@ export function sendErrorResponse(
   err: unknown,
   res: ServerResponse,
   requestId: string,
-  logger: Logger,
+  _logger?: unknown, // Keep for backwards compatibility but use module logger
 ): void {
   const isOperational = err instanceof AppError && err.isOperational;
   const statusCode = isOperational ? err.statusCode : 500;
@@ -25,19 +25,21 @@ export function sendErrorResponse(
   const details = isOperational ? err.details : [];
 
   if (statusCode >= 500) {
-    logger.error('Unhandled request failure', {
+    logger.error({
+      event: 'http.request.error',
       requestId,
       statusCode,
       code,
-      errorMessage: err instanceof Error ? err.message : String(err),
-    });
+      err: err instanceof Error ? err : new Error(String(err)),
+    }, 'Unhandled request failure');
   } else {
-    logger.warn('Request rejected', {
+    logger.warn({
+      event: 'http.request.rejected',
       requestId,
       statusCode,
       code,
-      errorMessage: message,
-    });
+      message,
+    }, 'Request rejected');
   }
 
   if (res.headersSent) {

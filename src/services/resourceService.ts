@@ -1,5 +1,6 @@
 import type { PostgresStore } from '../repositories/postgresStore.js';
 import type { Resource, ResourceFilters } from '../types/index.js';
+import { auditResourceCreated } from '../utils/audit.js';
 
 /**
  * Resource creation input (without createdBy).
@@ -43,12 +44,21 @@ export function createResourceService(store: PostgresStore): ResourceService {
    * @returns Created resource record.
    */
   async function create(input: CreateResourceInput, actorId: string): Promise<Resource> {
-    return store.createResource({
+    const resource = await store.createResource({
       title: input.title,
       description: input.description,
       status: input.status,
       createdBy: actorId,
     });
+    
+    // Audit resource creation
+    auditResourceCreated({
+      userId: actorId,
+      resourceId: resource.id,
+      resourceType: 'resource',
+    });
+    
+    return resource;
   }
 
   return { list, create };

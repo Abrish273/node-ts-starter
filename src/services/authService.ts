@@ -1,6 +1,7 @@
 import { generateRefreshToken, hashToken, signJwt, verifyPassword } from '../utils/crypto.js';
 import { unauthorizedError } from '../utils/errors.js';
 import { getPermissionsForRole } from '../middleware/rbac.js';
+import { auditUserLogin, auditUserLogout } from '../utils/audit.js';
 import type { PostgresStore } from '../repositories/postgresStore.js';
 import type { AppConfig } from '../config/env.js';
 import type { LoginCredentials, RefreshTokenRequest, User } from '../types/index.js';
@@ -96,9 +97,24 @@ export function createAuthService(store: PostgresStore, config: AppConfig): Auth
   async function login(credentials: LoginCredentials): Promise<TokenPairResponse> {
     const { email, password } = credentials;
     const user = await store.findUserByEmail(email);
+    
     if (!user || !user.isActive || !verifyPassword(password, user.passwordHash)) {
+      // Audit failed login
+      auditUserLogin({
+        userId: user?.id || 'unknown',
+        email,
+        outcome: 'FAILURE',
+        reason: 'invalid_credentials',
+      });
       throw unauthorizedError('Invalid email or password');
     }
+
+    // Audit successful login
+    auditUserLogin({
+      userId: user.id,
+      email: user.email,
+      outcome: 'SUCCESS',
+    });
 
     return issueTokenPair(user);
   }
@@ -143,7 +159,21 @@ export function createAuthService(store: PostgresStore, config: AppConfig): Auth
    */
   async function logout(input: RefreshTokenRequest): Promise<LogoutResponse> {
     const { refreshToken } = input;
-    const revoked = await store.revokeRefreshToken(hashToken(refreshToken));
+    const tokenHash = hashToken(refreshToken);
+    const storedToken = await store.findRefreshTokenByHash(tokenHash);
+    
+    // Audit logout if we know the user
+    if (storedToken) {
+      const user = await store.findUserById(storedToken.userId);
+      if (user) {
+        auditUserLogout({
+          userId: user.id,
+          email: user.email,
+        });
+      }
+    }
+    
+    const revoked = await store.revokeRefreshToken(tokenHash);
     return { revoked };
   }
 
