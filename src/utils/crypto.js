@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 /**
  * Encodes a string or Buffer to base64url without padding.
@@ -116,4 +116,24 @@ export function verifyJwt(token, secret) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Generates a cryptographically secure opaque refresh token.
+ *
+ * @returns {string} 256-bit base64url-encoded refresh token.
+ */
+export function generateRefreshToken() {
+  return randomBytes(32).toString('base64url');
+}
+
+/**
+ * Computes a deterministic SHA-256 hex digest of an opaque token
+ * for safe storage and lookup in PostgreSQL.
+ *
+ * @param {string} token - Raw opaque refresh token.
+ * @returns {string} 64-character lowercase hex digest.
+ */
+export function hashToken(token) {
+  return createHash('sha256').update(token).digest('hex');
 }

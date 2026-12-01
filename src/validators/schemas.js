@@ -21,6 +21,12 @@ const listResourcesQuerySchema = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(50),
 }).unknown(false);
 
+const refreshTokenSchema = Joi.object({
+  refreshToken: Joi.string().trim().min(20).max(512).required(),
+})
+  .required()
+  .unknown(false);
+
 /**
  * Validates an arbitrary input object against a Joi schema with strict defaults
  * (`abortEarly: false`, `unknown: false`) and maps Joi details into `AppError`.
@@ -89,4 +95,19 @@ export function validateCreateResourceInput(body) {
 export function validateListResourcesQuery(searchParams) {
   const rawQuery = Object.fromEntries(searchParams.entries());
   return validateWithJoi(listResourcesQuerySchema, rawQuery, 'Invalid query parameters');
+}
+
+/**
+ * Validates `POST /auth/refresh` and `POST /auth/logout` request bodies using Joi.
+ *
+ * @param {unknown} body - Raw parsed JSON body.
+ * @returns {{ refreshToken: string }} Validated refresh token payload.
+ */
+export function validateRefreshTokenInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw validationError('Request body must be a JSON object', [
+      { field: 'body', message: 'Expected a JSON object' },
+    ]);
+  }
+  return validateWithJoi(refreshTokenSchema, body, 'Invalid refresh token payload');
 }
