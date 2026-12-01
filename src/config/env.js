@@ -19,7 +19,7 @@ function parsePositiveInt(rawValue, fallback, name) {
 
 /**
  * Loads and validates runtime configuration from environment variables.
- * Fails fast in production if JWT_SECRET is missing or too short.
+ * Fails fast in production if JWT_SECRET is missing or too short, or if DATABASE_URL is missing.
  *
  * @param {NodeJS.ProcessEnv} [env=process.env] - Environment map to read from.
  * @returns {Readonly<{
@@ -30,7 +30,12 @@ function parsePositiveInt(rawValue, fallback, name) {
  *   jwtExpiresInSeconds: number,
  *   requestTimeoutMs: number,
  *   bodyLimitBytes: number,
- *   logLevel: string
+ *   logLevel: string,
+ *   databaseUrl: string,
+ *   dbPoolMax: number,
+ *   dbIdleTimeoutMs: number,
+ *   dbConnectionTimeoutMs: number,
+ *   dbStatementTimeoutMs: number
  * }>} Immutable application configuration object.
  */
 export function loadConfig(env = process.env) {
@@ -42,6 +47,13 @@ export function loadConfig(env = process.env) {
     throw new Error('Invalid configuration: JWT_SECRET must be at least 32 characters');
   }
 
+  const defaultDevDatabaseUrl = 'postgres://postgres:postgres_dev_only@127.0.0.1:5432/api_starter';
+  const databaseUrl = env.DATABASE_URL || (nodeEnv === 'production' ? '' : defaultDevDatabaseUrl);
+
+  if (!databaseUrl) {
+    throw new Error('Invalid configuration: DATABASE_URL is required');
+  }
+
   return Object.freeze({
     nodeEnv,
     port: parsePositiveInt(env.PORT, 3000, 'PORT'),
@@ -51,5 +63,10 @@ export function loadConfig(env = process.env) {
     requestTimeoutMs: parsePositiveInt(env.REQUEST_TIMEOUT_MS, 5000, 'REQUEST_TIMEOUT_MS'),
     bodyLimitBytes: parsePositiveInt(env.BODY_LIMIT_BYTES, 65536, 'BODY_LIMIT_BYTES'),
     logLevel: env.LOG_LEVEL || 'info',
+    databaseUrl,
+    dbPoolMax: parsePositiveInt(env.DB_POOL_MAX, 10, 'DB_POOL_MAX'),
+    dbIdleTimeoutMs: parsePositiveInt(env.DB_IDLE_TIMEOUT_MS, 10000, 'DB_IDLE_TIMEOUT_MS'),
+    dbConnectionTimeoutMs: parsePositiveInt(env.DB_CONNECTION_TIMEOUT_MS, 3000, 'DB_CONNECTION_TIMEOUT_MS'),
+    dbStatementTimeoutMs: parsePositiveInt(env.DB_STATEMENT_TIMEOUT_MS, 3000, 'DB_STATEMENT_TIMEOUT_MS'),
   });
 }

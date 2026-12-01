@@ -23,5 +23,9 @@
     "validation",
     "structured-errors"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "joi": "18.3.2",
+    "pg": "8.23.1"
+  }
 }
