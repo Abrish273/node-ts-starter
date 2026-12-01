@@ -1,14 +1,16 @@
 import Joi from 'joi';
 import { validationError } from '../utils/errors.js';
 
-const loginSchema = Joi.object({
+/** Joi schema for `POST /auth/login` request bodies. */
+export const loginSchema = Joi.object({
   email: Joi.string().trim().lowercase().email({ tlds: { allow: false } }).required(),
   password: Joi.string().min(8).max(128).required(),
 })
   .required()
   .unknown(false);
 
-const createResourceSchema = Joi.object({
+/** Joi schema for `POST /resources` request bodies. */
+export const createResourceSchema = Joi.object({
   title: Joi.string().trim().min(3).max(120).required(),
   description: Joi.string().trim().max(1000).default(''),
   status: Joi.string().valid('draft', 'active').default('draft'),
@@ -16,20 +18,22 @@ const createResourceSchema = Joi.object({
   .required()
   .unknown(false);
 
-const listResourcesQuerySchema = Joi.object({
+/** Joi schema for `GET /resources` query parameters. */
+export const listResourcesQuerySchema = Joi.object({
   status: Joi.string().valid('draft', 'active', 'archived').optional(),
   limit: Joi.number().integer().min(1).max(100).default(50),
 }).unknown(false);
 
-const refreshTokenSchema = Joi.object({
+/** Joi schema for `POST /auth/refresh` and `POST /auth/logout` request bodies. */
+export const refreshTokenSchema = Joi.object({
   refreshToken: Joi.string().trim().min(20).max(512).required(),
 })
   .required()
   .unknown(false);
 
 /**
- * Validates an arbitrary input object against a Joi schema with strict defaults
- * (`abortEarly: false`, `unknown: false`) and maps Joi details into `AppError`.
+ * Validates an input value against a Joi schema with strict defaults
+ * (`abortEarly: false`, `allowUnknown: false`) and throws a structured `AppError` on failure.
  *
  * @template T
  * @param {Joi.Schema} schema - Compiled Joi validation schema.
@@ -37,7 +41,7 @@ const refreshTokenSchema = Joi.object({
  * @param {string} errorMessage - Top-level validation error message.
  * @returns {T} Validated and normalized value.
  */
-function validateWithJoi(schema, input, errorMessage) {
+export function validateWithJoi(schema, input, errorMessage) {
   const { error, value } = schema.validate(input, {
     abortEarly: false,
     allowUnknown: false,
@@ -54,60 +58,4 @@ function validateWithJoi(schema, input, errorMessage) {
   }
 
   return value;
-}
-
-/**
- * Validates and normalizes `POST /auth/login` input using Joi.
- *
- * @param {unknown} body - Raw parsed JSON body.
- * @returns {{ email: string, password: string }} Validated login credentials.
- */
-export function validateLoginInput(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw validationError('Request body must be a JSON object', [
-      { field: 'body', message: 'Expected a JSON object' },
-    ]);
-  }
-  return validateWithJoi(loginSchema, body, 'Invalid login payload');
-}
-
-/**
- * Validates and normalizes `POST /resources` input using Joi.
- *
- * @param {unknown} body - Raw parsed JSON body.
- * @returns {{ title: string, description: string, status: 'draft' | 'active' }} Validated resource payload.
- */
-export function validateCreateResourceInput(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw validationError('Request body must be a JSON object', [
-      { field: 'body', message: 'Expected a JSON object' },
-    ]);
-  }
-  return validateWithJoi(createResourceSchema, body, 'Invalid resource payload');
-}
-
-/**
- * Validates optional query parameters for `GET /resources` using Joi.
- *
- * @param {URLSearchParams} searchParams - URL query parameters.
- * @returns {{ status?: string, limit: number }} Validated query filter options.
- */
-export function validateListResourcesQuery(searchParams) {
-  const rawQuery = Object.fromEntries(searchParams.entries());
-  return validateWithJoi(listResourcesQuerySchema, rawQuery, 'Invalid query parameters');
-}
-
-/**
- * Validates `POST /auth/refresh` and `POST /auth/logout` request bodies using Joi.
- *
- * @param {unknown} body - Raw parsed JSON body.
- * @returns {{ refreshToken: string }} Validated refresh token payload.
- */
-export function validateRefreshTokenInput(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw validationError('Request body must be a JSON object', [
-      { field: 'body', message: 'Expected a JSON object' },
-    ]);
-  }
-  return validateWithJoi(refreshTokenSchema, body, 'Invalid refresh token payload');
 }

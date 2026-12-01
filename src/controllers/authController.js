@@ -1,7 +1,6 @@
-import { validateLoginInput, validateRefreshTokenInput } from '../validators/schemas.js';
-
 /**
  * Creates HTTP handlers for authentication and token lifecycle routes.
+ * Expects `ctx.body` to be pre-validated by route validation middleware.
  *
  * @param {{
  *   login: (credentials: { email: string, password: string }) => Promise<object>,
@@ -9,45 +8,42 @@ import { validateLoginInput, validateRefreshTokenInput } from '../validators/sch
  *   logout: (input: { refreshToken: string }) => Promise<{ revoked: boolean }>
  * }} authService - Auth service.
  * @returns {{
- *   handleLogin: (ctx: { body: unknown }) => Promise<{ statusCode: number, payload: object }>,
- *   handleRefresh: (ctx: { body: unknown }) => Promise<{ statusCode: number, payload: object }>,
- *   handleLogout: (ctx: { body: unknown }) => Promise<{ statusCode: number, payload: object }>
+ *   handleLogin: (ctx: { body: { email: string, password: string } }) => Promise<{ statusCode: number, payload: object }>,
+ *   handleRefresh: (ctx: { body: { refreshToken: string } }) => Promise<{ statusCode: number, payload: object }>,
+ *   handleLogout: (ctx: { body: { refreshToken: string } }) => Promise<{ statusCode: number, payload: object }>
  * }} Controller handlers.
  */
 export function createAuthController(authService) {
   /**
-   * Handles `POST /auth/login` by validating credentials and issuing tokens.
+   * Handles `POST /auth/login` using middleware-validated credentials.
    *
-   * @param {{ body: unknown }} ctx - Request context containing parsed JSON body.
+   * @param {{ body: { email: string, password: string } }} ctx - Request context.
    * @returns {Promise<{ statusCode: number, payload: object }>} HTTP 200 response payload.
    */
   async function handleLogin(ctx) {
-    const credentials = validateLoginInput(ctx.body);
-    const result = await authService.login(credentials);
+    const result = await authService.login(ctx.body);
     return { statusCode: 200, payload: result };
   }
 
   /**
-   * Handles `POST /auth/refresh` by rotating a valid refresh token.
+   * Handles `POST /auth/refresh` by rotating a middleware-validated refresh token.
    *
-   * @param {{ body: unknown }} ctx - Request context containing parsed JSON body.
+   * @param {{ body: { refreshToken: string } }} ctx - Request context.
    * @returns {Promise<{ statusCode: number, payload: object }>} HTTP 200 response with new tokens.
    */
   async function handleRefresh(ctx) {
-    const input = validateRefreshTokenInput(ctx.body);
-    const result = await authService.refresh(input);
+    const result = await authService.refresh(ctx.body);
     return { statusCode: 200, payload: result };
   }
 
   /**
-   * Handles `POST /auth/logout` by revoking the supplied refresh token.
+   * Handles `POST /auth/logout` by revoking a middleware-validated refresh token.
    *
-   * @param {{ body: unknown }} ctx - Request context containing parsed JSON body.
+   * @param {{ body: { refreshToken: string } }} ctx - Request context.
    * @returns {Promise<{ statusCode: number, payload: object }>} HTTP 200 revocation confirmation.
    */
   async function handleLogout(ctx) {
-    const input = validateRefreshTokenInput(ctx.body);
-    const result = await authService.logout(input);
+    const result = await authService.logout(ctx.body);
     return { statusCode: 200, payload: result };
   }
 

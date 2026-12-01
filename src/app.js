@@ -142,7 +142,13 @@ export function createApp(config, logger, store = createPostgresStore(createDbPo
       }
 
       const body = route.parseBody ? await readJsonBody(req, config.bodyLimitBytes) : undefined;
-      const result = await route.handler({ url, body, user });
+      const ctx = { url, body, user, query: {} };
+      if (Array.isArray(route.middlewares)) {
+        for (const middleware of route.middlewares) {
+          await middleware(ctx);
+        }
+      }
+      const result = await route.handler(ctx);
 
       sendJson(res, result.statusCode, result.payload);
       logger.info('Request completed', {
