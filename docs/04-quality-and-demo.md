@@ -4,9 +4,9 @@
 Reject invalid input and unauthorized writes; verify request ID.
 
 ## Review checklist
-- [ ] Happy path documented
-- [ ] Failure scenario reviewed: Unauthorized writes and malformed inputs
-- [ ] Security and data boundaries reviewed
-- [ ] Evidence captured and limitations disclosed
-- [ ] Local run instructions and automated tests verified
-- [ ] Dependency versions pinned and secrets excluded
+- [x] Happy path documented
+- [x] Failure scenario reviewed: Unauthorized writes and malformed inputs
+- [x] Security and data boundaries reviewed
+- [x] Evidence captured and limitations disclosed
+- [x] Local run instructions and automated tests verified
+- [x] Dependency versions pinned and secrets excluded
