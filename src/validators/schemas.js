@@ -1,142 +1,92 @@
+import Joi from 'joi';
 import { validationError } from '../utils/errors.js';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ALLOWED_CREATE_STATUSES = new Set(['draft', 'active']);
-const ALLOWED_FILTER_STATUSES = new Set(['draft', 'active', 'archived']);
+const loginSchema = Joi.object({
+  email: Joi.string().trim().lowercase().email({ tlds: { allow: false } }).required(),
+  password: Joi.string().min(8).max(128).required(),
+})
+  .required()
+  .unknown(false);
+
+const createResourceSchema = Joi.object({
+  title: Joi.string().trim().min(3).max(120).required(),
+  description: Joi.string().trim().max(1000).default(''),
+  status: Joi.string().valid('draft', 'active').default('draft'),
+})
+  .required()
+  .unknown(false);
+
+const listResourcesQuerySchema = Joi.object({
+  status: Joi.string().valid('draft', 'active', 'archived').optional(),
+  limit: Joi.number().integer().min(1).max(100).default(50),
+}).unknown(false);
 
 /**
- * Rejects any unexpected keys on an input object to prevent mass-assignment.
+ * Validates an arbitrary input object against a Joi schema with strict defaults
+ * (`abortEarly: false`, `unknown: false`) and maps Joi details into `AppError`.
  *
- * @param {Record<string, unknown>} payload - Parsed JSON object.
- * @param {string[]} allowedKeys - Whitelisted property names.
- * @param {Array<{ field: string, message: string }>} errors - Accumulator for validation errors.
+ * @template T
+ * @param {Joi.Schema} schema - Compiled Joi validation schema.
+ * @param {unknown} input - Raw untrusted input payload or query object.
+ * @param {string} errorMessage - Top-level validation error message.
+ * @returns {T} Validated and normalized value.
  */
-function rejectUnknownKeys(payload, allowedKeys, errors) {
-  const allowed = new Set(allowedKeys);
-  for (const key of Object.keys(payload)) {
-    if (!allowed.has(key)) {
-      errors.push({ field: key, message: 'Unknown field is not allowed' });
-    }
+function validateWithJoi(schema, input, errorMessage) {
+  const { error, value } = schema.validate(input, {
+    abortEarly: false,
+    allowUnknown: false,
+    stripUnknown: false,
+    convert: true,
+  });
+
+  if (error) {
+    const details = error.details.map((item) => ({
+      field: item.path.length > 0 ? item.path.join('.') : 'body',
+      message: item.message.replaceAll('"', ''),
+    }));
+    throw validationError(errorMessage, details);
   }
+
+  return value;
 }
 
 /**
- * Ensures the parsed request body is a plain JSON object (not null, array, or primitive).
- *
- * @param {unknown} body - Value parsed from JSON request body.
- * @returns {Record<string, unknown>} Plain object.
- */
-function assertPlainObject(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw validationError('Request body must be a JSON object', [
-      { field: 'body', message: 'Expected a JSON object' },
-    ]);
-  }
-  return /** @type {Record<string, unknown>} */ (body);
-}
-
-/**
- * Validates and normalizes `POST /auth/login` input.
+ * Validates and normalizes `POST /auth/login` input using Joi.
  *
  * @param {unknown} body - Raw parsed JSON body.
  * @returns {{ email: string, password: string }} Validated login credentials.
  */
 export function validateLoginInput(body) {
-  const payload = assertPlainObject(body);
-  const errors = [];
-  rejectUnknownKeys(payload, ['email', 'password'], errors);
-
-  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
-  if (!EMAIL_PATTERN.test(email)) {
-    errors.push({ field: 'email', message: 'Must be a valid email address' });
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw validationError('Request body must be a JSON object', [
+      { field: 'body', message: 'Expected a JSON object' },
+    ]);
   }
-
-  const password = typeof payload.password === 'string' ? payload.password : '';
-  if (password.length < 8 || password.length > 128) {
-    errors.push({ field: 'password', message: 'Must be between 8 and 128 characters' });
-  }
-
-  if (errors.length > 0) {
-    throw validationError('Invalid login payload', errors);
-  }
-
-  return { email, password };
+  return validateWithJoi(loginSchema, body, 'Invalid login payload');
 }
 
 /**
- * Validates and normalizes `POST /resources` input.
+ * Validates and normalizes `POST /resources` input using Joi.
  *
  * @param {unknown} body - Raw parsed JSON body.
  * @returns {{ title: string, description: string, status: 'draft' | 'active' }} Validated resource payload.
  */
 export function validateCreateResourceInput(body) {
-  const payload = assertPlainObject(body);
-  const errors = [];
-  rejectUnknownKeys(payload, ['title', 'description', 'status'], errors);
-
-  const title = typeof payload.title === 'string' ? payload.title.trim() : '';
-  if (title.length < 3 || title.length > 120) {
-    errors.push({ field: 'title', message: 'Must be a string between 3 and 120 characters' });
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw validationError('Request body must be a JSON object', [
+      { field: 'body', message: 'Expected a JSON object' },
+    ]);
   }
-
-  let description = '';
-  if (payload.description !== undefined) {
-    if (typeof payload.description !== 'string' || payload.description.length > 1000) {
-      errors.push({ field: 'description', message: 'Must be a string of at most 1000 characters' });
-    } else {
-      description = payload.description.trim();
-    }
-  }
-
-  let status = 'draft';
-  if (payload.status !== undefined) {
-    if (typeof payload.status !== 'string' || !ALLOWED_CREATE_STATUSES.has(payload.status)) {
-      errors.push({ field: 'status', message: "Must be 'draft' or 'active' on creation" });
-    } else {
-      status = payload.status;
-    }
-  }
-
-  if (errors.length > 0) {
-    throw validationError('Invalid resource payload', errors);
-  }
-
-  return { title, description, status };
+  return validateWithJoi(createResourceSchema, body, 'Invalid resource payload');
 }
 
 /**
- * Validates optional query parameters for `GET /resources`.
+ * Validates optional query parameters for `GET /resources` using Joi.
  *
  * @param {URLSearchParams} searchParams - URL query parameters.
  * @returns {{ status?: string, limit: number }} Validated query filter options.
  */
 export function validateListResourcesQuery(searchParams) {
-  const errors = [];
-  const rawStatus = searchParams.get('status');
-  const rawLimit = searchParams.get('limit');
-
-  let status;
-  if (rawStatus !== null) {
-    if (!ALLOWED_FILTER_STATUSES.has(rawStatus)) {
-      errors.push({ field: 'status', message: "Must be 'draft', 'active', or 'archived'" });
-    } else {
-      status = rawStatus;
-    }
-  }
-
-  let limit = 50;
-  if (rawLimit !== null) {
-    const parsed = Number(rawLimit);
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
-      errors.push({ field: 'limit', message: 'Must be an integer between 1 and 100' });
-    } else {
-      limit = parsed;
-    }
-  }
-
-  if (errors.length > 0) {
-    throw validationError('Invalid query parameters', errors);
-  }
-
-  return { status, limit };
+  const rawQuery = Object.fromEntries(searchParams.entries());
+  return validateWithJoi(listResourcesQuerySchema, rawQuery, 'Invalid query parameters');
 }
