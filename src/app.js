@@ -1,12 +1,12 @@
 import { createAuthController } from './controllers/authController.js';
-import { handleHealth } from './controllers/healthController.js';
 import { createResourceController } from './controllers/resourceController.js';
+import { createDbPool } from './db/pool.js';
 import { authenticateRequest } from './middleware/auth.js';
 import { sendErrorResponse } from './middleware/errorHandler.js';
 import { authorizePermission } from './middleware/rbac.js';
 import { attachRequestId } from './middleware/requestId.js';
-import { createDbPool } from './db/pool.js';
 import { createPostgresStore } from './repositories/postgresStore.js';
+import { createRouter } from './routes/index.js';
 import { createAuthService } from './services/authService.js';
 import { createResourceService } from './services/resourceService.js';
 import {
@@ -65,13 +65,18 @@ function sendJson(res, statusCode, payload) {
 }
 
 /**
- * Creates the main HTTP request handler wiring middleware, authentication,
+ * Creates the main HTTP request handler wiring modular routes, authentication,
  * deny-by-default RBAC, controllers, and central error handling.
  *
  * @param {{
  *   jwtSecret: string,
  *   jwtExpiresInSeconds: number,
- *   bodyLimitBytes: number
+ *   bodyLimitBytes: number,
+ *   databaseUrl: string,
+ *   dbPoolMax: number,
+ *   dbIdleTimeoutMs: number,
+ *   dbConnectionTimeoutMs: number,
+ *   dbStatementTimeoutMs: number
  * }} config - Validated application configuration.
  * @param {{
  *   debug: (msg: string, meta?: object) => void,
@@ -87,6 +92,7 @@ export function createApp(config, logger, store = createPostgresStore(createDbPo
   const resourceService = createResourceService(store);
   const authController = createAuthController(authService);
   const resourceController = createResourceController(resourceService);
+  const router = createRouter({ authController, resourceController });
 
   /**
    * Dispatches an incoming HTTP request through the central middleware pipeline.
@@ -103,25 +109,21 @@ export function createApp(config, logger, store = createPostgresStore(createDbPo
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       const pathname = url.pathname;
 
-      let result;
-
-      if (method === 'GET' && pathname === '/health') {
-        result = await handleHealth();
-      } else if (method === 'POST' && pathname === '/auth/login') {
-        const body = await readJsonBody(req, config.bodyLimitBytes);
-        result = await authController.handleLogin({ body });
-      } else if (method === 'GET' && pathname === '/resources') {
-        const user = authenticateRequest(req, config.jwtSecret);
-        authorizePermission(user, 'resources:read');
-        result = await resourceController.handleList({ url });
-      } else if (method === 'POST' && pathname === '/resources') {
-        const user = authenticateRequest(req, config.jwtSecret);
-        authorizePermission(user, 'resources:write');
-        const body = await readJsonBody(req, config.bodyLimitBytes);
-        result = await resourceController.handleCreate({ body, user });
-      } else {
+      const route = router.matchRoute(method, pathname);
+      if (!route) {
         throw notFoundError(`Route ${method} ${pathname} not found`);
       }
+
+      let user;
+      if (route.auth) {
+        user = authenticateRequest(req, config.jwtSecret);
+        if (route.permission) {
+          authorizePermission(user, route.permission);
+        }
+      }
+
+      const body = route.parseBody ? await readJsonBody(req, config.bodyLimitBytes) : undefined;
+      const result = await route.handler({ url, body, user });
 
       sendJson(res, result.statusCode, result.payload);
       logger.info('Request completed', {
