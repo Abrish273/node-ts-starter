@@ -97,10 +97,7 @@ export function createApp(
     maxAttempts: config.rateLimitMaxAttempts,
   });
 
-  return async function handleRequest(
-    req: IncomingMessage,
-    res: ServerResponse,
-  ): Promise<void> {
+  return async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const startTime = Date.now();
     const requestId = attachRequestId(req, res);
     applySecurityHeaders(req, res, config.corsOrigin);
@@ -133,17 +130,15 @@ export function createApp(
         }
       }
 
-      const body = route.parseBody
-        ? await readJsonBody(req, config.bodyLimitBytes)
-        : undefined;
+      const body = route.parseBody ? await readJsonBody(req, config.bodyLimitBytes) : undefined;
       const ctx: RequestContext = { url, body, user, query: {} };
-      
+
       if (Array.isArray(route.middlewares)) {
         for (const middleware of route.middlewares) {
           await middleware(ctx);
         }
       }
-      
+
       const result = await route.handler(ctx);
 
       sendJson(res, result.statusCode, result.payload);

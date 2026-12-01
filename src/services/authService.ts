@@ -1,9 +1,4 @@
-import {
-  generateRefreshToken,
-  hashToken,
-  signJwt,
-  verifyPassword,
-} from '../utils/crypto.js';
+import { generateRefreshToken, hashToken, signJwt, verifyPassword } from '../utils/crypto.js';
 import { unauthorizedError } from '../utils/errors.js';
 import { getPermissionsForRole } from '../middleware/rbac.js';
 import type { PostgresStore } from '../repositories/postgresStore.js';

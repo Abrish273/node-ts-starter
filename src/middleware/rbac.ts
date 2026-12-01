@@ -44,8 +44,6 @@ export function authorizePermission(
 
   const granted = getPermissionsForRole(user.role);
   if (!granted.includes(requiredPermission)) {
-    throw forbiddenError(
-      `Role '${user.role}' lacks required permission '${requiredPermission}'`,
-    );
+    throw forbiddenError(`Role '${user.role}' lacks required permission '${requiredPermission}'`);
   }
 }

@@ -79,11 +79,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
  * @param expiresInSeconds - Token lifetime in seconds.
  * @returns Compact JWT string (`header.payload.signature`).
  */
-export function signJwt(
-  payload: JwtPayload,
-  secret: string,
-  expiresInSeconds: number,
-): string {
+export function signJwt(payload: JwtPayload, secret: string, expiresInSeconds: number): string {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const header = toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = toBase64Url(

@@ -16,9 +16,7 @@ export interface ResourceController {
  * @param resourceService - Resource service.
  * @returns Controller handlers.
  */
-export function createResourceController(
-  resourceService: ResourceService,
-): ResourceController {
+export function createResourceController(resourceService: ResourceService): ResourceController {
   /**
    * Handles `GET /resources` using middleware-validated query filters.
    *

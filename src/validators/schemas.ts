@@ -5,7 +5,11 @@ import type { LoginCredentials, RefreshTokenRequest } from '../types/index.js';
 
 /** Joi schema for `POST /auth/login` request bodies. */
 export const loginSchema = Joi.object({
-  email: Joi.string().trim().lowercase().email({ tlds: { allow: false } }).required(),
+  email: Joi.string()
+    .trim()
+    .lowercase()
+    .email({ tlds: { allow: false } })
+    .required(),
   password: Joi.string().min(8).max(128).required(),
 })
   .required()
@@ -42,11 +46,7 @@ export const refreshTokenSchema = Joi.object({
  * @param errorMessage - Top-level validation error message.
  * @returns Validated and normalized value.
  */
-export function validateWithJoi<T>(
-  schema: Joi.Schema,
-  input: unknown,
-  errorMessage: string,
-): T {
+export function validateWithJoi<T>(schema: Joi.Schema, input: unknown, errorMessage: string): T {
   const { error, value } = schema.validate(input, {
     abortEarly: false,
     allowUnknown: false,

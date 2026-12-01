@@ -30,10 +30,7 @@ export function applySecurityHeaders(
       res.setHeader('Access-Control-Allow-Origin', requestOrigin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Authorization, Content-Type, x-request-id',
-      );
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, x-request-id');
     }
   }
 }

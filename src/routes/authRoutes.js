@@ -1,24 +1,6 @@
 import { validateBody } from '../middleware/validate.js';
 import { loginSchema, refreshTokenSchema } from '../validators/schemas.js';
 
-/**
- * Registers authentication and token lifecycle routes with Joi validation middleware.
- *
- * @param {{
- *   handleLogin: (ctx: { body: any }) => Promise<object>,
- *   handleRefresh: (ctx: { body: any }) => Promise<object>,
- *   handleLogout: (ctx: { body: any }) => Promise<object>
- * }} authController - Auth controller handlers.
- * @returns {Array<{
- *   method: string,
- *   path: string,
- *   auth: boolean,
- *   rateLimited?: boolean,
- *   parseBody: boolean,
- *   middlewares: Array<(ctx: any) => void | Promise<void>>,
- *   handler: (ctx: any) => Promise<object>
- * }>} Route definitions.
- */
 export function createAuthRoutes(authController) {
   return [
     {

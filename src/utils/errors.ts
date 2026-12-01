@@ -23,12 +23,7 @@ export class AppError extends Error {
    * @param message - Safe, human-readable error message.
    * @param details - Optional field-level validation details.
    */
-  constructor(
-    statusCode: number,
-    code: string,
-    message: string,
-    details: ValidationDetail[] = [],
-  ) {
+  constructor(statusCode: number, code: string, message: string, details: ValidationDetail[] = []) {
     super(message);
     this.name = this.constructor.name;
     this.statusCode = statusCode;
@@ -45,10 +40,7 @@ export class AppError extends Error {
  * @param details - List of field-level validation errors.
  * @returns AppError instance
  */
-export function validationError(
-  message: string,
-  details: ValidationDetail[] = [],
-): AppError {
+export function validationError(message: string, details: ValidationDetail[] = []): AppError {
   return new AppError(400, 'VALIDATION_ERROR', message, details);
 }
 

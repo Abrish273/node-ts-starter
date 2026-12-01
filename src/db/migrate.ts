@@ -37,9 +37,7 @@ export async function runMigrations(pool: pg.Pool): Promise<string[]> {
   );
   const appliedVersions = new Set(appliedResult.rows.map((row) => row.version));
 
-  const files = (await readdir(MIGRATIONS_DIR))
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
+  const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith('.sql')).sort();
 
   const newlyApplied: string[] = [];
 

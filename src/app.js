@@ -18,14 +18,6 @@ import {
   validationError,
 } from './utils/errors.js';
 
-/**
- * Reads and parses a JSON request body while enforcing a strict byte size limit
- * and rejecting malformed JSON payloads.
- *
- * @param {import('node:http').IncomingMessage} req - Incoming HTTP request.
- * @param {number} limitBytes - Maximum allowed payload size in bytes.
- * @returns {Promise<unknown>} Parsed JSON value.
- */
 async function readJsonBody(req, limitBytes) {
   const chunks = [];
   let totalBytes = 0;
@@ -54,42 +46,12 @@ async function readJsonBody(req, limitBytes) {
   }
 }
 
-/**
- * Sends a JSON HTTP response with standard content-type and correlation headers.
- *
- * @param {import('node:http').ServerResponse} res - Outgoing HTTP response.
- * @param {number} statusCode - HTTP status code.
- * @param {object} payload - Serializable JSON response body.
- */
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload));
 }
 
-/**
- * Creates the main HTTP request handler wiring modular routes, authentication,
- * deny-by-default RBAC, controllers, and central error handling.
- *
- * @param {{
- *   jwtSecret: string,
- *   jwtExpiresInSeconds: number,
- *   bodyLimitBytes: number,
- *   databaseUrl: string,
- *   dbPoolMax: number,
- *   dbIdleTimeoutMs: number,
- *   dbConnectionTimeoutMs: number,
- *   dbStatementTimeoutMs: number
- * }} config - Validated application configuration.
- * @param {{
- *   debug: (msg: string, meta?: object) => void,
- *   info: (msg: string, meta?: object) => void,
- *   warn: (msg: string, meta?: object) => void,
- *   error: (msg: string, meta?: object) => void
- * }} logger - Structured logger instance.
- * @param {ReturnType<typeof createPostgresStore>} [store] - Optional repository override for testing.
- * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>} Request handler.
- */
 export function createApp(config, logger, store = createPostgresStore(createDbPool(config))) {
   const authService = createAuthService(store, config);
   const resourceService = createResourceService(store);
@@ -102,12 +64,6 @@ export function createApp(config, logger, store = createPostgresStore(createDbPo
     maxAttempts: config.rateLimitMaxAttempts,
   });
 
-  /**
-   * Dispatches an incoming HTTP request through the central middleware pipeline.
-   *
-   * @param {import('node:http').IncomingMessage} req - Incoming HTTP request.
-   * @param {import('node:http').ServerResponse} res - Outgoing HTTP response.
-   */
   return async function handleRequest(req, res) {
     const startTime = Date.now();
     const requestId = attachRequestId(req, res);

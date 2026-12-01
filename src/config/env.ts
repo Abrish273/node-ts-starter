@@ -31,11 +31,7 @@ export interface AppConfig {
  * @param name - Variable name for clear startup error reporting.
  * @returns Validated positive integer.
  */
-function parsePositiveInt(
-  rawValue: string | undefined,
-  fallback: number,
-  name: string,
-): number {
+function parsePositiveInt(rawValue: string | undefined, fallback: number, name: string): number {
   if (rawValue === undefined || rawValue === '') {
     return fallback;
   }
@@ -56,17 +52,14 @@ function parsePositiveInt(
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const nodeEnv = env.NODE_ENV || 'development';
   const defaultDevSecret = 'dev-only-synthetic-jwt-secret-change-me-32chars';
-  const jwtSecret =
-    env.JWT_SECRET || (nodeEnv === 'production' ? '' : defaultDevSecret);
+  const jwtSecret = env.JWT_SECRET || (nodeEnv === 'production' ? '' : defaultDevSecret);
 
   if (!jwtSecret || jwtSecret.length < 32) {
     throw new Error('Invalid configuration: JWT_SECRET must be at least 32 characters');
   }
 
-  const defaultDevDatabaseUrl =
-    'postgres://postgres:postgres_dev_only@127.0.0.1:5432/api_starter';
-  const databaseUrl =
-    env.DATABASE_URL || (nodeEnv === 'production' ? '' : defaultDevDatabaseUrl);
+  const defaultDevDatabaseUrl = 'postgres://postgres:postgres_dev_only@127.0.0.1:5432/api_starter';
+  const databaseUrl = env.DATABASE_URL || (nodeEnv === 'production' ? '' : defaultDevDatabaseUrl);
 
   if (!databaseUrl) {
     throw new Error('Invalid configuration: DATABASE_URL is required');
@@ -91,11 +84,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     bodyLimitBytes: parsePositiveInt(env.BODY_LIMIT_BYTES, 65536, 'BODY_LIMIT_BYTES'),
     logLevel: (env.LOG_LEVEL as LogLevel) || 'info',
     corsOrigin: env.CORS_ORIGIN || '',
-    rateLimitWindowMs: parsePositiveInt(
-      env.RATE_LIMIT_WINDOW_MS,
-      60000,
-      'RATE_LIMIT_WINDOW_MS',
-    ),
+    rateLimitWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60000, 'RATE_LIMIT_WINDOW_MS'),
     rateLimitMaxAttempts: parsePositiveInt(
       env.RATE_LIMIT_MAX_ATTEMPTS,
       10,
