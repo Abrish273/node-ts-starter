@@ -1,31 +1,43 @@
 # Node.js API Starter
 
-**Delivery:** MVP | **Status:** implemented and locally verified (synthetic in-memory store).
+**Delivery:** MVP | **Status:** implemented and locally verified (PostgreSQL repository + Joi validation).
 
 ## Client problem
 Reusable secure API foundation.
 
 ## Proposed solution
-One protected resource (`resources`) with strict input validation, deny-by-default RBAC (`admin`, `editor`, `viewer`), `x-request-id` correlation, and structured JSON errors.
+One protected resource (`resources`) backed by PostgreSQL (`pg`), strict Joi input validation, modular routes (`src/routes/`), deny-by-default RBAC (`admin`, `editor`, `viewer`), `x-request-id` correlation, and structured JSON errors.
 
 ## Quick Start Guide
 
 ### Prerequisites
-- Node.js `>=20.19.0 <21.0.0` (zero external npm runtime dependencies)
+- Node.js `>=20.19.0 <21.0.0`
+- PostgreSQL 18 (or Docker via `docker-compose.yml`)
 
-### 1. Configure environment (optional)
+### 1. Install dependencies & configure environment
 ```bash
+npm install
 cp .env.example .env
 ```
-In development/test mode, `src/config/env.js` provides safe synthetic defaults. In `NODE_ENV=production`, `JWT_SECRET` (32+ chars) is mandatory.
+In `NODE_ENV=production`, both `JWT_SECRET` (32+ chars) and `DATABASE_URL` are mandatory.
 
-### 2. Run automated tests
+### 2. Start PostgreSQL & seed synthetic data
+```bash
+docker compose up -d
+npm run db:seed
+```
+`docker-compose.yml` initializes `db/schema.sql` and `db/seed.sql`, and `npm run db:seed` inserts synthetic test accounts with `scrypt` password hashes:
+- `admin@example.com` / `AdminPass123!` (`resources:read`, `resources:write`)
+- `editor@example.com` / `EditorPass123!` (`resources:read`, `resources:write`)
+- `viewer@example.com` / `ViewerPass123!` (`resources:read` only)
+
+### 3. Run automated tests
 ```bash
 npm test
 ```
-Runs both unit tests (`tests/unit/*.test.js`) and in-process integration tests (`tests/integration/api.test.js`) using `node --test`.
+Runs unit tests (`tests/unit/*.test.js`, including `postgresStore.test.js` and Joi validator tests) and in-process integration tests (`tests/integration/api.test.js`) using `node --test`.
 
-### 3. Start the API server
+### 4. Start the API server
 ```bash
 npm start
 # or with auto-reload during development:
@@ -33,13 +45,7 @@ npm run dev
 ```
 The server listens on `http://127.0.0.1:3000` by default.
 
-### 4. Try the endpoints (`curl`)
-
-Seeded synthetic accounts (in `src/repositories/memoryStore.js`):
-- `admin@example.com` / `AdminPass123!` (`resources:read`, `resources:write`)
-- `editor@example.com` / `EditorPass123!` (`resources:read`, `resources:write`)
-- `viewer@example.com` / `ViewerPass123!` (`resources:read` only)
-
+### 5. Try the endpoints (`curl`)
 ```bash
 # Health check
 curl -i http://127.0.0.1:3000/health
@@ -49,7 +55,7 @@ TOKEN=$(curl -s -X POST http://127.0.0.1:3000/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"editor@example.com","password":"EditorPass123!"}' | node -pe "JSON.parse(require('fs').readFileSync(0,'utf8')).accessToken")
 
-# Create a protected resource
+# Create a protected resource (persisted in PostgreSQL)
 curl -i -X POST http://127.0.0.1:3000/resources \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -64,11 +70,11 @@ curl -i http://127.0.0.1:3000/resources \
 ## Optional Workflows
 
 1. **Automated Smoke Test (`scripts/smoke-test.sh`):**
-   With the server running (`npm start`), run `bash scripts/smoke-test.sh` to verify `200`, `403 FORBIDDEN`, `400 VALIDATION_ERROR`, `201 Created`, and `x-request-id` headers end-to-end.
-2. **Local PostgreSQL Schema (`docker-compose.yml` + `db/`):**
-   Run `docker compose up -d` to start PostgreSQL 18 pre-initialized with `db/schema.sql` and `db/seed.sql`.
+   With PostgreSQL + server running (`npm start`), run `bash scripts/smoke-test.sh` to verify `200`, `403 FORBIDDEN`, `400 VALIDATION_ERROR`, `201 Created`, and `x-request-id` headers end-to-end.
+2. **Local PostgreSQL Container (`docker-compose.yml` + `db/`):**
+   Run `docker compose up -d && npm run db:seed`.
 3. **GitHub Actions CI (`.github/workflows/ci.yml`):**
-   Runs `npm run check` and `npm test` on Node 20 for pushes and pull requests.
+   Runs `npm ci`, `npm run check`, and `npm test` on Node 20 for pushes and pull requests.
 
 ## Review order
 1. [Scope](docs/01-scope.md)
@@ -78,5 +84,5 @@ curl -i http://127.0.0.1:3000/resources \
 5. [Recommended enhancements](ENHANCEMENTS.md)
 
 ## Limitations
-- Uses an in-memory synthetic store (`src/repositories/memoryStore.js`) by default so the starter runs with zero external dependencies; see `ENHANCEMENTS.md` for live PostgreSQL adapter, rate limiting, refresh tokens, and observability guidance.
-- Not production-ready until environment-specific security, load, backup/restore, and operational validation are complete.
+- Automated tests use a mocked `pg.Pool` / repository stub so `npm test` runs deterministically offline without a live PostgreSQL socket; live SQL execution requires starting PostgreSQL (`docker compose up -d && npm run db:seed`).
+- Not production-ready until environment-specific security, load, backup/restore, and operational validation are complete (see `ENHANCEMENTS.md`).

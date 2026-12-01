@@ -1,9 +1,67 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, it } from 'node:test';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/env.js';
+import { hashPassword } from '../../src/utils/crypto.js';
 import { createLogger } from '../../src/utils/logger.js';
+
+/**
+ * Creates a test double implementing the PostgreSQL repository contract
+ * so integration tests run deterministically without a live database socket.
+ *
+ * @returns {{
+ *   findUserByEmail: (email: string) => Promise<object | null>,
+ *   listResources: (filters?: { status?: string, limit?: number }) => Promise<object[]>,
+ *   createResource: (input: { title: string, description: string, status: string, createdBy: string }) => Promise<object>
+ * }} Test repository stub.
+ */
+function createTestStoreStub() {
+  const users = [
+    {
+      id: '00000000-0000-4000-8000-000000000102',
+      email: 'editor@example.com',
+      passwordHash: hashPassword('EditorPass123!'),
+      role: 'editor',
+      isActive: true,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000103',
+      email: 'viewer@example.com',
+      passwordHash: hashPassword('ViewerPass123!'),
+      role: 'viewer',
+      isActive: true,
+    },
+  ];
+  const resources = [
+    {
+      id: '00000000-0000-4000-8000-000000000201',
+      title: 'Test Baseline Resource',
+      description: 'Fixture record',
+      status: 'active',
+      createdBy: '00000000-0000-4000-8000-000000000102',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    },
+  ];
+
+  return {
+    async findUserByEmail(email) {
+      return users.find((u) => u.email === email) ?? null;
+    },
+    async listResources({ status, limit = 50 } = {}) {
+      const items = status ? resources.filter((r) => r.status === status) : resources;
+      return items.slice().reverse().slice(0, limit);
+    },
+    async createResource(input) {
+      const now = new Date().toISOString();
+      const record = { id: randomUUID(), ...input, createdAt: now, updatedAt: now };
+      resources.push(record);
+      return record;
+    },
+  };
+}
 
 /**
  * Invokes the HTTP application handler in-process without binding a TCP socket.
@@ -68,14 +126,14 @@ describe('Node.js API Starter integration', () => {
       LOG_LEVEL: 'silent',
     });
     const logger = createLogger(config.logLevel);
-    app = createApp(config, logger);
+    app = createApp(config, logger, createTestStoreStub());
   });
 
   /**
-   * Authenticates a seeded synthetic user and returns their Bearer token.
+   * Authenticates a test user and returns their Bearer token.
    *
-   * @param {string} email - Seeded user email.
-   * @param {string} password - Seeded user password.
+   * @param {string} email - Test user email.
+   * @param {string} password - Test user password.
    * @returns {Promise<string>} Signed JWT access token.
    */
   async function loginAs(email, password) {

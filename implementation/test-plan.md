@@ -8,8 +8,9 @@
 - **Date:** 2026-12-01
 - **Environment:** macOS, Node.js `v20.19.6`, npm `10.8.2`
 - **Command:** `npm test` (`node --test tests/**/*.test.js`)
-- **Result:** 12 tests across 4 suites passed (`pass 12`, `fail 0`, `skipped 0`, duration ~505ms)
-  - `tests/integration/api.test.js` (4/4 passed)
+- **Result:** 14 tests across 5 suites passed (`pass 14`, `fail 0`, `skipped 0`, duration ~441ms)
+  - `tests/integration/api.test.js` (4/4 passed; uses repository stub for offline execution)
+  - `tests/unit/postgresStore.test.js` (2/2 passed; verifies parameterized SQL and row mapping with mock `pg.Pool`)
   - `tests/unit/crypto.test.js` (3/3 passed)
   - `tests/unit/rbac.test.js` (2/2 passed)
-  - `tests/unit/validators.test.js` (3/3 passed)
+  - `tests/unit/validators.test.js` (3/3 passed; Joi schemas)
