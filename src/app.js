@@ -5,7 +5,8 @@ import { authenticateRequest } from './middleware/auth.js';
 import { sendErrorResponse } from './middleware/errorHandler.js';
 import { authorizePermission } from './middleware/rbac.js';
 import { attachRequestId } from './middleware/requestId.js';
-import { createMemoryStore } from './repositories/memoryStore.js';
+import { createDbPool } from './db/pool.js';
+import { createPostgresStore } from './repositories/postgresStore.js';
 import { createAuthService } from './services/authService.js';
 import { createResourceService } from './services/resourceService.js';
 import {
@@ -78,10 +79,10 @@ function sendJson(res, statusCode, payload) {
  *   warn: (msg: string, meta?: object) => void,
  *   error: (msg: string, meta?: object) => void
  * }} logger - Structured logger instance.
- * @param {ReturnType<typeof createMemoryStore>} [store] - Optional repository override for testing.
+ * @param {ReturnType<typeof createPostgresStore>} [store] - Optional repository override for testing.
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>} Request handler.
  */
-export function createApp(config, logger, store = createMemoryStore()) {
+export function createApp(config, logger, store = createPostgresStore(createDbPool(config))) {
   const authService = createAuthService(store, config);
   const resourceService = createResourceService(store);
   const authController = createAuthController(authService);
