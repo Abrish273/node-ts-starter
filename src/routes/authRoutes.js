@@ -10,6 +10,7 @@ export function createAuthRoutes(authController) {
       method: 'POST',
       path: '/auth/login',
       auth: false,
+      rateLimited: true,
       parseBody: true,
       handler: (ctx) => authController.handleLogin(ctx),
     },

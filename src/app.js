@@ -4,8 +4,10 @@ import { createResourceController } from './controllers/resourceController.js';
 import { createDbPool } from './db/pool.js';
 import { authenticateRequest } from './middleware/auth.js';
 import { sendErrorResponse } from './middleware/errorHandler.js';
+import { createRateLimiter } from './middleware/rateLimit.js';
 import { authorizePermission } from './middleware/rbac.js';
 import { attachRequestId } from './middleware/requestId.js';
+import { applySecurityHeaders } from './middleware/securityHeaders.js';
 import { createPostgresStore } from './repositories/postgresStore.js';
 import { createRouter } from './routes/index.js';
 import { createAuthService } from './services/authService.js';
@@ -95,6 +97,10 @@ export function createApp(config, logger, store = createPostgresStore(createDbPo
   const authController = createAuthController(authService);
   const resourceController = createResourceController(resourceService);
   const router = createRouter({ healthController, authController, resourceController });
+  const authRateLimiter = createRateLimiter({
+    windowMs: config.rateLimitWindowMs,
+    maxAttempts: config.rateLimitMaxAttempts,
+  });
 
   /**
    * Dispatches an incoming HTTP request through the central middleware pipeline.
@@ -105,15 +111,26 @@ export function createApp(config, logger, store = createPostgresStore(createDbPo
   return async function handleRequest(req, res) {
     const startTime = Date.now();
     const requestId = attachRequestId(req, res);
+    applySecurityHeaders(req, res, config.corsOrigin);
 
     try {
       const method = req.method || 'GET';
+      if (method === 'OPTIONS') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       const pathname = url.pathname;
 
       const route = router.matchRoute(method, pathname);
       if (!route) {
         throw notFoundError(`Route ${method} ${pathname} not found`);
+      }
+
+      if (route.rateLimited) {
+        authRateLimiter.check(req, res);
       }
 
       let user;

@@ -70,3 +70,17 @@ export function notFoundError(message = 'Route not found') {
 export function payloadTooLargeError(limitBytes) {
   return new AppError(413, 'PAYLOAD_TOO_LARGE', `Request body exceeds ${limitBytes} bytes`);
 }
+
+/**
+ * Creates a 429 Too Many Requests error when rate limits are exceeded.
+ *
+ * @param {number} retryAfterSeconds - Seconds until the rate limit window resets.
+ * @returns {AppError}
+ */
+export function rateLimitedError(retryAfterSeconds) {
+  return new AppError(
+    429,
+    'RATE_LIMITED',
+    `Too many requests. Retry after ${retryAfterSeconds} seconds`
+  );
+}
