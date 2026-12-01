@@ -1,4 +1,5 @@
 import { createAuthController } from './controllers/authController.js';
+import { createHealthController } from './controllers/healthController.js';
 import { createResourceController } from './controllers/resourceController.js';
 import { createDbPool } from './db/pool.js';
 import { authenticateRequest } from './middleware/auth.js';
@@ -90,9 +91,10 @@ function sendJson(res, statusCode, payload) {
 export function createApp(config, logger, store = createPostgresStore(createDbPool(config))) {
   const authService = createAuthService(store, config);
   const resourceService = createResourceService(store);
+  const healthController = createHealthController(store);
   const authController = createAuthController(authService);
   const resourceController = createResourceController(resourceService);
-  const router = createRouter({ authController, resourceController });
+  const router = createRouter({ healthController, authController, resourceController });
 
   /**
    * Dispatches an incoming HTTP request through the central middleware pipeline.

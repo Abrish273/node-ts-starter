@@ -6,14 +6,15 @@ import { createResourceRoutes } from './resourceRoutes.js';
  * Composes all modular route tables into a single lookup map keyed by `METHOD /path`.
  *
  * @param {{
+ *   healthController: ReturnType<import('../controllers/healthController.js').createHealthController>,
  *   authController: ReturnType<import('../controllers/authController.js').createAuthController>,
  *   resourceController: ReturnType<import('../controllers/resourceController.js').createResourceController>
  * }} controllers - Instantiated route controllers.
  * @returns {{ matchRoute: (method: string, pathname: string) => object | null }} Route matcher.
  */
-export function createRouter({ authController, resourceController }) {
+export function createRouter({ healthController, authController, resourceController }) {
   const routes = [
-    ...createHealthRoutes(),
+    ...createHealthRoutes(healthController),
     ...createAuthRoutes(authController),
     ...createResourceRoutes(resourceController),
   ];
