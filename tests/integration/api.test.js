@@ -156,7 +156,7 @@ describe('Node.js API Starter integration', () => {
       RATE_LIMIT_MAX_ATTEMPTS: '5',
     });
     logger = createLogger(config.logLevel);
-    app = createApp(config, logger, createTestStoreStub({ dbUp: true }));
+    app = createApp(config, createTestStoreStub({ dbUp: true }));
   });
 
   /**
@@ -174,7 +174,10 @@ describe('Node.js API Starter integration', () => {
       body: JSON.stringify({ email, password }),
     });
     assert.equal(res.status, 200);
-    return { accessToken: res.body.accessToken, refreshToken: res.body.refreshToken };
+    return {
+      accessToken: res.body.data.accessToken,
+      refreshToken: res.body.data.refreshToken,
+    };
   }
 
   it('serves GET /health with database up status and security headers', async () => {
@@ -183,16 +186,16 @@ describe('Node.js API Starter integration', () => {
     assert.ok(res.headers['x-request-id']);
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
     assert.equal(res.headers['x-frame-options'], 'DENY');
-    assert.equal(res.body.status, 'ok');
-    assert.equal(res.body.database.status, 'up');
+    assert.equal(res.body.data.status, 'ok');
+    assert.equal(res.body.data.database.status, 'up');
   });
 
   it('returns 503 degraded on GET /health when PostgreSQL is unreachable', async () => {
-    const downApp = createApp(config, logger, createTestStoreStub({ dbUp: false }));
+    const downApp = createApp(config, createTestStoreStub({ dbUp: false }));
     const res = await injectRequest(downApp, { method: 'GET', url: '/health' });
     assert.equal(res.status, 503);
-    assert.equal(res.body.status, 'degraded');
-    assert.equal(res.body.database.status, 'down');
+    assert.equal(res.body.data.status, 'degraded');
+    assert.equal(res.body.data.database.status, 'down');
   });
 
   it('echoes valid client x-request-id on success and error responses', async () => {
@@ -204,8 +207,8 @@ describe('Node.js API Starter integration', () => {
     });
     assert.equal(res.status, 401);
     assert.equal(res.headers['x-request-id'], customId);
-    assert.equal(res.body.error.code, 'UNAUTHORIZED');
-    assert.equal(res.body.error.requestId, customId);
+    assert.equal(res.body.code, 'UNAUTHORIZED');
+    assert.equal(res.body.requestId, customId);
   });
 
   it('allows viewer to read resources but rejects unauthorized writes with 403 FORBIDDEN', async () => {
@@ -217,7 +220,7 @@ describe('Node.js API Starter integration', () => {
       headers: { Authorization: `Bearer ${viewerToken}` },
     });
     assert.equal(listRes.status, 200);
-    assert.ok(Array.isArray(listRes.body.data));
+    assert.ok(Array.isArray(listRes.body.data.data));
 
     const writeRes = await injectRequest(app, {
       method: 'POST',
@@ -229,7 +232,7 @@ describe('Node.js API Starter integration', () => {
       body: JSON.stringify({ title: 'Unauthorized Write Attempt' }),
     });
     assert.equal(writeRes.status, 403);
-    assert.equal(writeRes.body.error.code, 'FORBIDDEN');
+    assert.equal(writeRes.body.code, 'FORBIDDEN');
   });
 
   it('allows editor to create a protected resource and rejects invalid inputs with 400 VALIDATION_ERROR', async () => {
@@ -261,7 +264,7 @@ describe('Node.js API Starter integration', () => {
       body: JSON.stringify({ title: 'x', unexpected: true }),
     });
     assert.equal(invalidFieldRes.status, 400);
-    assert.equal(invalidFieldRes.body.error.code, 'VALIDATION_ERROR');
+    assert.equal(invalidFieldRes.body.code, 'BAD_REQUEST');
   });
 
   it('rotates refresh tokens on /auth/refresh and revokes on /auth/logout', async () => {
@@ -274,9 +277,9 @@ describe('Node.js API Starter integration', () => {
       body: JSON.stringify({ refreshToken }),
     });
     assert.equal(refreshRes.status, 200);
-    assert.ok(refreshRes.body.accessToken);
-    assert.ok(refreshRes.body.refreshToken);
-    assert.notEqual(refreshRes.body.refreshToken, refreshToken);
+    assert.ok(refreshRes.body.data.accessToken);
+    assert.ok(refreshRes.body.data.refreshToken);
+    assert.notEqual(refreshRes.body.data.refreshToken, refreshToken);
 
     // Reusing the rotated (already revoked) refresh token must fail
     const replayRes = await injectRequest(app, {
@@ -292,16 +295,16 @@ describe('Node.js API Starter integration', () => {
       method: 'POST',
       url: '/auth/logout',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: refreshRes.body.refreshToken }),
+      body: JSON.stringify({ refreshToken: refreshRes.body.data.refreshToken }),
     });
     assert.equal(logoutRes.status, 200);
-    assert.equal(logoutRes.body.revoked, true);
+    assert.equal(logoutRes.body.data.revoked, true);
 
     const postLogoutRefresh = await injectRequest(app, {
       method: 'POST',
       url: '/auth/refresh',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: refreshRes.body.refreshToken }),
+      body: JSON.stringify({ refreshToken: refreshRes.body.data.refreshToken }),
     });
     assert.equal(postLogoutRefresh.status, 401);
   });
@@ -324,7 +327,7 @@ describe('Node.js API Starter integration', () => {
       body: JSON.stringify({ email: 'editor@example.com', password: 'WrongPassword1!' }),
     });
     assert.equal(limited.status, 429);
-    assert.equal(limited.body.error.code, 'RATE_LIMITED');
+    assert.equal(limited.body.code, 'TOO_MANY_REQUESTS');
     assert.ok(limited.headers['retry-after']);
   });
 });

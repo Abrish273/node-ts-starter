@@ -12,6 +12,11 @@ export interface AuthController {
   handleLogout: (ctx: RequestContext) => Promise<RouteResult>;
 }
 
+function toSuccessRouteResult<T>(message: string, internalCode: string, data: T): RouteResult {
+  const payload = ResponseHandler.ok(message, internalCode, data);
+  return { statusCode: payload.statusCode, payload };
+}
+
 /**
  * Creates HTTP handlers for authentication routes.
  *
@@ -26,13 +31,11 @@ export function createAuthController(authService: AuthService): AuthController {
    * @returns HTTP 200 response with token pair.
    */
   async function handleLogin(ctx: RequestContext): Promise<RouteResult> {
-    const result = await authService.login(ctx.body as LoginCredentials);
-    const response = ResponseHandler.ok(
+    return toSuccessRouteResult(
       'Login successful',
       InternalCodes.AUTH_LOGIN_SUCCESS,
-      result,
+      await authService.login(ctx.body as LoginCredentials),
     );
-    return { statusCode: response.statusCode, payload: response };
   }
 
   /**
@@ -42,13 +45,11 @@ export function createAuthController(authService: AuthService): AuthController {
    * @returns HTTP 200 response with new token pair.
    */
   async function handleRefresh(ctx: RequestContext): Promise<RouteResult> {
-    const result = await authService.refresh(ctx.body as RefreshTokenRequest);
-    const response = ResponseHandler.ok(
+    return toSuccessRouteResult(
       'Token refreshed',
       InternalCodes.AUTH_REFRESH_SUCCESS,
-      result,
+      await authService.refresh(ctx.body as RefreshTokenRequest),
     );
-    return { statusCode: response.statusCode, payload: response };
   }
 
   /**
@@ -58,13 +59,11 @@ export function createAuthController(authService: AuthService): AuthController {
    * @returns HTTP 200 response with revocation status.
    */
   async function handleLogout(ctx: RequestContext): Promise<RouteResult> {
-    const result = await authService.logout(ctx.body as RefreshTokenRequest);
-    const response = ResponseHandler.ok(
+    return toSuccessRouteResult(
       'Logout successful',
       InternalCodes.AUTH_LOGOUT_SUCCESS,
-      result,
+      await authService.logout(ctx.body as RefreshTokenRequest),
     );
-    return { statusCode: response.statusCode, payload: response };
   }
 
   return { handleLogin, handleRefresh, handleLogout };
